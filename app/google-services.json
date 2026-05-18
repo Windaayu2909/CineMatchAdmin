@@ -1,0 +1,49 @@
+{
+  "project_info": {
+    "project_number": "1049136567721",
+    "firebase_url": "https://cinematch-d9215-default-rtdb.firebaseio.com",
+    "project_id": "cinematch-d9215",
+    "storage_bucket": "cinematch-d9215.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1049136567721:android:51617d888818d54e2360b8",
+        "android_client_info": {
+          "package_name": "com.kelompok3.cinematch"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBWYdT7xQb-GyutvmVm1v6iPmK_XU0KVsU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1049136567721:android:0de209a3d21702f92360b8",
+        "android_client_info": {
+          "package_name": "com.kelompok3.cinematchadmin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBWYdT7xQb-GyutvmVm1v6iPmK_XU0KVsU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
