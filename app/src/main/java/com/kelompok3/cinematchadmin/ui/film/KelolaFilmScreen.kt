@@ -36,6 +36,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ArrowDropUp
+import android.util.Log
 
 data class Movie(
     val id: String = "",
@@ -120,28 +121,77 @@ fun KelolaFilmScreen(navController: NavController) {
             },
             onSave = { movie ->
                 if (movie.id.isEmpty()) {
-                    db.collection("movies").add(
-                        hashMapOf(
-                            "title" to movie.title,
-                            "category" to movie.category,
-                            "description" to movie.description,
-                            "trailerUrl" to movie.trailerUrl,
-                            "imageUrl" to movie.imageUrl,
-                            "rating" to movie.rating,
-                            "createdAt" to Timestamp.now()
-                        )
+
+                    val movieData = hashMapOf(
+                        "title" to movie.title,
+                        "category" to movie.category,
+                        "description" to movie.description,
+                        "trailerUrl" to movie.trailerUrl,
+                        "imageUrl" to movie.imageUrl,
+                        "rating" to movie.rating,
+                        "createdAt" to Timestamp.now()
                     )
+
+                    db.collection("movies")
+                        .add(movieData)
+                        .addOnSuccessListener { documentReference ->
+
+                            Log.d(
+                                "ADMIN_NOTIF",
+                                "FILM BERHASIL DITAMBAHKAN: ${movie.title}"
+                            )
+
+                            val notificationData = hashMapOf(
+                                "title" to "Film Baru 🎬",
+                                "message" to "${movie.title} sekarang tersedia di CineMatch",
+                                "movieId" to documentReference.id,
+                                "movieTitle" to movie.title,
+                                "imageUrl" to movie.imageUrl,
+                                "category" to movie.category,
+                                "type" to "new_movie",
+                                "timestamp" to Timestamp.now(),
+                                "isRead" to false
+                            )
+
+                            db.collection("notifications")
+                                .add(notificationData)
+                                .addOnSuccessListener {
+
+                                    Log.d(
+                                        "ADMIN_NOTIF",
+                                        "NOTIFIKASI BERHASIL DISIMPAN"
+                                    )
+                                }
+                                .addOnFailureListener {
+
+                                    Log.e(
+                                        "ADMIN_NOTIF",
+                                        "GAGAL MENYIMPAN NOTIFIKASI: ${it.message}"
+                                    )
+                                }
+                        }
+                        .addOnFailureListener {
+
+                            Log.e(
+                                "ADMIN_NOTIF",
+                                "GAGAL MENAMBAHKAN FILM: ${it.message}"
+                            )
+                        }
+
                 } else {
-                    db.collection("movies").document(movie.id).update(
-                        mapOf(
-                            "title" to movie.title,
-                            "category" to movie.category,
-                            "description" to movie.description,
-                            "trailerUrl" to movie.trailerUrl,
-                            "imageUrl" to movie.imageUrl,
-                            "rating" to movie.rating
+
+                    db.collection("movies")
+                        .document(movie.id)
+                        .update(
+                            mapOf(
+                                "title" to movie.title,
+                                "category" to movie.category,
+                                "description" to movie.description,
+                                "trailerUrl" to movie.trailerUrl,
+                                "imageUrl" to movie.imageUrl,
+                                "rating" to movie.rating
+                            )
                         )
-                    )
                 }
                 showAddEditDialog = false
                 selectedMovie = null
