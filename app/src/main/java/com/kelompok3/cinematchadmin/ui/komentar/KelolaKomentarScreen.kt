@@ -59,7 +59,6 @@ fun KelolaKomentarScreen(navController: NavController) {
                 if (movieSnapshot != null) {
                     val movies = movieSnapshot.documents
                     val result = mutableListOf<MovieWithComments>()
-                    var loadedCount = 0
 
                     if (movies.isEmpty()) {
                         movieWithCommentsList = emptyList()
@@ -75,33 +74,76 @@ fun KelolaKomentarScreen(navController: NavController) {
                             .document(movieId)
                             .collection("comments")
                             .addSnapshotListener { commentSnapshot, _ ->
-                                val comments = commentSnapshot?.documents?.map { doc ->
-                                    Comment(
-                                        id = doc.id,
-                                        movieId = movieId,
-                                        movieTitle = movieTitle,
-                                        commentText = doc.getString("commentText") ?: "",
-                                        userName = doc.getString("userName") ?: "Anonim",
-                                        userId = doc.getString("userId") ?: "",
-                                        timestamp = doc.getTimestamp("timestamp")
-                                    )
-                                } ?: emptyList()
+                                val commentDocs = commentSnapshot?.documents ?: emptyList()
 
-                                // Update atau tambah entry untuk film ini
-                                val existing = result.indexOfFirst { it.movieId == movieId }
-                                if (existing >= 0) {
-                                    result[existing] = MovieWithComments(movieId, movieTitle, comments)
-                                } else {
-                                    result.add(MovieWithComments(movieId, movieTitle, comments))
+                                // Jika di dalam film ini tidak ada komentar sama sekali
+                                if (commentDocs.isEmpty()) {
+                                    val existing = result.indexOfFirst { it.movieId == movieId }
+                                    if (existing >= 0) {
+                                        result[existing] = MovieWithComments(movieId, movieTitle, emptyList())
+                                    }
+
+                                    // Refresh data tampilan list
+                                    movieWithCommentsList = result.filter { it.comments.isNotEmpty() }.sortedByDescending { it.comments.size }
+                                    totalComments = movieWithCommentsList.sumOf { it.comments.size }
+                                    if (result.size == movies.size || movieWithCommentsList.isEmpty()) {
+                                        isLoading = false
+                                    }
+                                    return@addSnapshotListener
                                 }
 
-                                // Hanya tampilkan film yang punya komentar
-                                movieWithCommentsList = result
-                                    .filter { it.comments.isNotEmpty() }
-                                    .sortedByDescending { it.comments.size }
+                                val commentsList = mutableListOf<Comment>()
+                                var fetchedUserCount = 0
 
-                                totalComments = movieWithCommentsList.sumOf { it.comments.size }
-                                isLoading = false
+                                commentDocs.forEach { doc ->
+                                    val userId = doc.getString("userId") ?: ""
+
+                                    // FIX LOGIKA: Lompati query ke root collection "users" berdasarkan userId komentar
+                                    db.collection("users").document(userId).get()
+                                        .addOnSuccessListener { userDoc ->
+                                            // Mengambil field 'name' dari user, kalau tidak ada barulah fallback ke Anonim
+                                            val realUserName = userDoc.getString("name") ?: "Anonim"
+
+                                            commentsList.add(
+                                                Comment(
+                                                    id = doc.id,
+                                                    movieId = movieId,
+                                                    movieTitle = movieTitle,
+                                                    commentText = doc.getString("commentText") ?: "",
+                                                    userName = realUserName, // Menggunakan nama asli dari DB Users
+                                                    userId = userId,
+                                                    timestamp = doc.getTimestamp("timestamp")
+                                                )
+                                            )
+
+                                            fetchedUserCount++
+
+                                            // Jika seluruh dokumen komentar pada film ini sudah selesai dipasangkan dengan nama usernya
+                                            if (fetchedUserCount == commentDocs.size) {
+                                                val existing = result.indexOfFirst { it.movieId == movieId }
+                                                if (existing >= 0) {
+                                                    result[existing] = MovieWithComments(movieId, movieTitle, commentsList)
+                                                } else {
+                                                    result.add(MovieWithComments(movieId, movieTitle, commentsList))
+                                                }
+
+                                                // Menyaring hanya film yang memiliki komentar dan diurutkan dari yang paling banyak
+                                                movieWithCommentsList = result
+                                                    .filter { it.comments.isNotEmpty() }
+                                                    .sortedByDescending { it.comments.size }
+
+                                                totalComments = movieWithCommentsList.sumOf { it.comments.size }
+                                                isLoading = false
+                                            }
+                                        }
+                                        .addOnFailureListener {
+                                            // Penanganan jika request gagal agar loading tidak menggantung
+                                            fetchedUserCount++
+                                            if (fetchedUserCount == commentDocs.size) {
+                                                isLoading = false
+                                            }
+                                        }
+                                }
                             }
                     }
                 }
@@ -268,7 +310,7 @@ fun MovieCommentSection(
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
 
-            // Header film - klik untuk expand/collapse
+            // Header film
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -339,7 +381,7 @@ fun CommentItem(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.Top
     ) {
-        // Avatar lingkaran dengan inisial nama
+        // Avatar lingkaran dengan inisial nama asli
         Box(
             modifier = Modifier
                 .size(36.dp)
@@ -387,7 +429,6 @@ fun CommentItem(
 
         Spacer(modifier = Modifier.width(4.dp))
 
-        // Tombol hapus
         IconButton(
             onClick = onDelete,
             modifier = Modifier.size(32.dp)
